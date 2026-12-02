@@ -14,7 +14,7 @@
 <title>برنامج تسجيل العائلات - مخيم فلسطين تل الهوا</title>
 <script>
 /* ===== رقم الإصدار + تحديث تلقائي (للجوال) ===== */
-var APP_VER='21-11';
+var APP_VER='2-12b';
 async function appUpdate(){
   try{
     if(navigator.serviceWorker){const rs=await navigator.serviceWorker.getRegistrations();for(const r of rs)await r.unregister()}
@@ -439,6 +439,15 @@ async function appUpdate(){
       <label><input type="checkbox" id="kIncM" checked onchange="renderKids()">👩 الأمهات (الزوجات)</label>
       <label><input type="checkbox" id="kIncF" checked onchange="renderKids()">👨 الآباء (الأزواج)</label>
     </div>
+    <div class="radios" style="margin-bottom:6px" id="kWsBox"><b style="align-self:center">👩 حالة الأسرة (للأمهات/الآباء، مثلاً نساء فقط):</b>
+      <label><input type="checkbox" class="kWs" value="m" onchange="renderKids()">متزوجة</label>
+      <label><input type="checkbox" class="kWs" value="w" onchange="renderKids()">أرملة</label>
+      <label><input type="checkbox" class="kWs" value="d" onchange="renderKids()">مطلقة</label>
+      <label><input type="checkbox" class="kWs" value="a" onchange="renderKids()">مهجورة</label>
+      <label><input type="checkbox" class="kWs" value="s" onchange="renderKids()">عزباء</label>
+      <button type="button" class="btn gray small" onclick="document.querySelectorAll('.kWs').forEach(c=>c.checked=false);renderKids()">✖ الكل</button>
+      <button type="button" class="btn green small" onclick="kWomenOnly()">👩 نساء فقط (بدون أبناء وآباء)</button>
+    </div>
     <div class="radios" style="margin-bottom:6px" id="kHouseBox"><b style="align-self:center">🏠 السكن:</b>
       <label><input type="checkbox" class="kHs" value="خيمة" onchange="renderKids()">مخيم (داخلي)</label>
       <label><input type="checkbox" class="kHs" value="مبنى" onchange="renderKids()">مبنى / برج</label>
@@ -481,6 +490,10 @@ async function appUpdate(){
       <div id="kA2box" class="hide">
         <label>إلى</label>
         <input type="number" id="kA2" min="0" oninput="renderKids()">
+      </div>
+      <div id="kUbox" class="hide">
+        <label>الوحدة</label>
+        <select id="kU" onchange="renderKids()"><option value="y">سنة</option><option value="m">شهر</option><option value="d">يوم</option></select>
       </div>
     </div>
     <div class="row3" style="margin-top:10px">
@@ -530,6 +543,7 @@ async function appUpdate(){
           <option value="preg">🤰 الحوامل</option>
           <option value="sick">🩺 الحالات المرضية</option>
           <option value="inj">🩹 المصابون</option>
+          <option value="away">✈️ فيها أفراد مسافرون</option>
           <option value="other">📝 حالات ثانوية</option>
         </select>
       </div>
@@ -548,6 +562,13 @@ async function appUpdate(){
       <div>
         <label>القاطع</label>
         <select id="spSector" onchange="renderSpec()"></select>
+      </div>
+      <div id="spNeedBox" class="hide" style="grid-column:1/-1">
+        <label>🧓 الاحتياج</label>
+        <select id="spNeed" onchange="renderSpec()"></select>
+        <div id="spNeedMg" class="pxChips" style="margin-top:6px"></div>
+        <div style="display:flex;gap:6px;margin-top:6px"><input type="text" id="spNeedNew" maxlength="60" placeholder="إضافة احتياج جديد للقائمة" onkeydown="if(event.key==='Enter'){event.preventDefault();spNeedAdd()}"><button type="button" class="btn gray small" onclick="spNeedAdd()">➕ إضافة</button></div>
+        <p class="sub" style="margin:4px 0 0">عمود "الاحتياج" بيظهر بالكشف، وتقدر تخفيه من اختيار الأعمدة. تسجيل احتياج كل شخص من تعديل بياناته (تحت بيانات الصحة).</p>
       </div>
       <div id="spAgeBox" class="hide" style="grid-column:1/-1">
         <label>🎂 فلتر العمر (اختياري — اترك فاضي للكل)</label>
@@ -1226,9 +1247,9 @@ function fillSectors(id,first){
 /* ---------- الحالات الخاصة (حساب) ---------- */
 function elders(f){
   const out=[];
-  if(hasHusband(f.status)&&f.hDob){const a=ageOf(f.hDob);if(a>=60)out.push({who:f.status==='متزوج'?'الزوج':'رب الأسرة',age:a,name:f.hName,nid:f.hId,dob:f.hDob})}
-  if(hasWife(f.status)&&f.wDob){const a=ageOf(f.wDob);if(a>=60)out.push({who:f.status==='متزوج'?'الزوجة':'رب الأسرة',age:a,name:f.wName,nid:f.wId,dob:f.wDob})}
-  f.children.forEach(k=>{const a=ageOf(k.dob);if(a!=null&&a>=60)out.push({who:k.gender==='أنثى'?'ابنة':'ابن',age:a,name:k.name,nid:k.nid,dob:k.dob})});
+  if(hasHusband(f.status)&&f.hDob){const a=ageOf(f.hDob);if(a>=60)out.push({who:f.status==='متزوج'?'الزوج':'رب الأسرة',age:a,name:f.hName,nid:f.hId,dob:f.hDob,x:f.hx})}
+  if(hasWife(f.status)&&f.wDob){const a=ageOf(f.wDob);if(a>=60)out.push({who:f.status==='متزوج'?'الزوجة':'رب الأسرة',age:a,name:f.wName,nid:f.wId,dob:f.wDob,x:f.wx})}
+  f.children.forEach(k=>{const a=ageOf(k.dob);if(a!=null&&a>=60)out.push({who:k.gender==='أنثى'?'ابنة':'ابن',age:a,name:k.name,nid:k.nid,dob:k.dob,x:k.x})});
   return out;
 }
 function orphans(f){return f.children.filter(k=>k.status==='يتيم')}
@@ -1241,6 +1262,7 @@ function casesList(f){
   if(f.cases.nurs)o.push({c:'n',t:'مرضعة'});
   if(f.cases.other)o.push({c:'x',t:f.cases.other});
   if(f.noProof)o.push({c:'x',t:'بدون إثبات رسمي'});
+  if(f.away>0)o.push({c:'x',t:'مسافرون ('+f.away+')'});
   return o;
 }
 
@@ -1943,7 +1965,7 @@ async function addFamily(){
     id:newId(),status:st,
     hName:hH?cm.hName:'',hId:hH?cm.hId:'',hDob:hH?cm.hDob:'',
     wName:hW?cm.wName:'',wId:hW?cm.wId:'',wDob:hW?cm.wDob:'',
-    count:cntFinal(),
+    count:cntFinal(),away:parseInt($('count').value)-cntFinal(),
     noProof:!!($('noProof')&&$('noProof').checked&&['a','d'].includes(baseOf(st))),
     hRef:($('swOn')&&$('swOn').checked&&window._swRef&&!hH)?window._swRef:null,
     mob1:cm.mob1,mob2:cm.mob2,payType:cm.payType,notes:cm.notes,
@@ -2238,7 +2260,8 @@ function setCount(id){
   if(!(n>=1&&n<=40))return notify('العدد لازم يكون بين 1 و 40',false);
   const why=$('cnr_'+id).value.trim(),old=r.count;
   if(n===old){ui.panel=null;renderById();return}
-  r.count=n;addNote(r,'تعديل عدد الأفراد يدوياً من '+old+' إلى '+n+(why?' - '+why:''));
+  const full=adultsOf(r.status)+r.children.length;
+  r.count=n;r.away=Math.max(0,full-n);addNote(r,'تعديل عدد الأفراد يدوياً من '+old+' إلى '+n+(why?' - '+why:''));
   save();ui.panel=null;ui.fam=null;$('idQ').value=headId(r);renderById();
   notify('تم تعديل العدد إلى '+n,true);
 }
@@ -2324,13 +2347,20 @@ const FAMCOLS=[
    h:r=>casesList(r).map(c=>`<span class="cs ${c.c}">${esc(c.t)}</span>`).join('')||'-'},
  {k:'notes',l:'ملاحظات',v:r=>r.notes||'-',h:notesH,c:'wide'}
 ];
+function kAgeTxt(dob){
+  const y=ageOf(dob);if(y==null)return '';
+  if(y>=2)return y;
+  const m=ageIn(dob,'m');
+  if(m!=null&&m>=1)return m+' شهر';
+  const d=ageIn(dob,'d');return d!=null?d+' يوم':y;
+}
 const KIDCOLS=[
  {k:'n',l:'#',v:(r,i)=>i+1,c:'num'},
  {k:'name',l:'الاسم',v:r=>r.k.name,c:'nm'},
  {k:'role',l:'الصفة',v:r=>r.role,c:'nw'},
  {k:'nid',l:'رقم الهوية',v:r=>r.k.nid,c:'nw'},
  {k:'dob',l:'تاريخ الميلاد',v:r=>r.k.dob,c:'nw'},
- {k:'age',l:'العمر',v:r=>ageOf(r.k.dob),c:'num'},
+ {k:'age',l:'العمر',v:r=>kAgeTxt(r.k.dob),c:'num'},
  {k:'gen',l:'الجنس',v:r=>r.k.gender,h:r=>gBadge(r.k.gender)},
  {k:'kst',l:'حالة الابن',v:r=>r.role==='الأب'||r.role==='الأم'?'-':r.k.status,h:r=>r.role==='الأب'||r.role==='الأم'?'-':kidBadge(r.k),x:r=>r.k.status==='يتيم'?({fill:'E03131',color:'FFFFFF'}):({fill:'D3F9D8'})},
  {k:'oc',l:'سبب اليتم',v:r=>orphTxt(r.k,'cause'),c:'nw'},
@@ -2369,6 +2399,7 @@ const SPECECOLS=[
  {k:'nid',l:'رقم الهوية',v:r=>r.e.nid,c:'nw'},
  {k:'dob',l:'تاريخ الميلاد',v:r=>r.e.dob,c:'nw'},
  {k:'age',l:'العمر',v:r=>r.e.age,c:'num'},
+ {k:'need',l:'الاحتياج',v:r=>((r.e.x&&r.e.x.nd)||[]).join('، ')||'-',c:'wide'},
  {k:'head',l:'رب الأسرة',v:r=>famName(r.f),c:'nm'},
  {k:'headId',l:'هوية رب الأسرة',v:r=>headId(r.f),c:'nw'},
  {k:'m1',l:'الجوال',v:r=>r.f.mob1,c:'nw'},
@@ -2972,6 +3003,7 @@ function kOpChange(){
   const op=$('kOp').value;
   $('kA1box').classList.toggle('hide',!op);
   $('kA2box').classList.toggle('hide',op!=='bt');
+  $('kUbox').classList.toggle('hide',!op);
   $('kA1L').textContent=op==='bt'?'من عمر':'العمر';
 }
 function kidMatches(k){
@@ -2979,7 +3011,8 @@ function kidMatches(k){
   if(g&&k.gender!==g)return false;
   if(s&&k.status!==s)return false;
   if(!xMatches(k))return false;
-  return cmp($('kOp').value,ageOf(k.dob),parseInt($('kA1').value),parseInt($('kA2').value));
+  const u=$('kU').value;
+  return cmp($('kOp').value,u==='y'?ageOf(k.dob):ageIn(k.dob,u),parseInt($('kA1').value),parseInt($('kA2').value));
 }
 function xMatches(k){
   return xMatchWith(k,{sk:$('kSick').value,ds:$('kDis').value,ed:$('kEdu').value,lv:$('kLvl').value,mj:$('kMaj').value,jb:$('kJob').value});
@@ -3017,7 +3050,16 @@ function kSecRender(){
   const cur=kSecSel();box.dataset.sig=sig;
   box.innerHTML='<b style="align-self:center">📍 القاطع:</b>'+SECTORS.map(x=>`<label><input type="checkbox" class="kSecChk" value="${esc(x)}" ${cur.includes(x)?'checked':''} onchange="renderKids()">${esc(x)}</label>`).join('');
 }
+function kAgeDesc(){
+  const op=$('kOp').value,a=$('kA1').value,b=$('kA2').value;if(!op||a==='')return '';
+  const U={y:'سنة',m:'شهر',d:'يوم'}[$('kU').value],T={lt:'أقل من',lte:'أقل من أو يساوي',gt:'أكثر من',gte:'أكثر من أو يساوي',eq:'يساوي'};
+  return ' — العمر: '+(op==='bt'?'من '+a+(b!==''?' إلى '+b:'')+' '+U:T[op]+' '+a+' '+U);
+}
+const kWsSel=()=>[...document.querySelectorAll('.kWs:checked')].map(e=>e.value);
+const KWS_N={m:'متزوجة',w:'أرملة',d:'مطلقة',a:'مهجورة',s:'عزباء'};
+function kWomenOnly(){$('kIncK').checked=false;$('kIncF').checked=false;$('kIncM').checked=true;renderKids()}
 function kFamOk(f,hs,secs){
+  const ws=kWsSel();if(ws.length&&!ws.includes(baseOf(f.status)))return false;
   if(hs.length&&!hs.includes(f.house))return false;
   if(secs.length&&!((hasSector(f)&&secs.includes(f.sector))||(f.house==='خارجي'&&hs.includes('خارجي'))))return false;
   return true;
@@ -3045,14 +3087,14 @@ function renderKids(){
   const m=rows.filter(x=>x.k.gender==='ذكر').length,fm=rows.length-m;
   const or=rows.filter(x=>x.role!=='الأب'&&x.role!=='الأم'&&x.k.status==='يتيم').length;
   const fams=new Set(rows.map(x=>x.f.id)).size;
-  tTitle.kid='كشف نتائج بحث الأفراد'+(kHsSel().length?' — '+kHsSel().map(x=>x==='خيمة'?'مخيم':x==='مبنى'?'مبنى / برج':x).join(' + '):'');
+  tTitle.kid='كشف نتائج بحث الأفراد'+kAgeDesc()+(kWsSel().length?' — '+kWsSel().map(x=>KWS_N[x]).join(' + '):'')+(kHsSel().length?' — '+kHsSel().map(x=>x==='خيمة'?'مخيم':x==='مبنى'?'مبنى / برج':x).join(' + '):'');
   hdrLine('pHeadKids',tTitle.kid,rows.length);
   $('kidsTitle').textContent='عدد الأفراد: '+rows.length+' (ذكور: '+m+'، إناث: '+fm+'، أيتام: '+or+') من '+fams+' عائلة';
   $('kidsTable').innerHTML=tblHTML('kid',rows);
 }
 
 /* ================= الحالات الخاصة ================= */
-const SP_NAMES={sick:'الحالات المرضية',inj:'حالات الإصابة',preg:'الحوامل',elder:'كبار السن (60 سنة فأكثر)',dis:'حالات الإعاقة',pris:'نساء معيلات لأسرة',orph:'حالات الأيتام',nurs:'حالات المرضعات',other:'حالات ثانوية'};
+const SP_NAMES={sick:'الحالات المرضية',inj:'حالات الإصابة',preg:'الحوامل',elder:'كبار السن (60 سنة فأكثر)',dis:'حالات الإعاقة',pris:'نساء معيلات لأسرة',away:'أسر فيها أفراد مسافرون',orph:'حالات الأيتام',nurs:'حالات المرضعات',other:'حالات ثانوية'};
 function specReason(f,type){
   switch(type){
     case 'elder':{const e=elders(f);return e.length?e.map(x=>x.who+' '+x.name+' ('+x.age+' سنة)').join('، '):null}
@@ -3060,6 +3102,7 @@ function specReason(f,type){
     case 'pris':return f.cases.pris?'امرأة معيلة لأسرة':null;
     case 'orph':{const o=orphans(f);return o.length?o.map(k=>k.name+' ('+ageOf(k.dob)+' س)').join('، '):null}
     case 'nurs':return f.cases.nurs?'مرضعة':null;
+    case 'away':return f.away>0?('مسافرون: '+f.away+' من أصل '+(f.count+f.away)+' (الموجود '+f.count+')'):null;
     case 'other':{const t=f.cases.other,sel=$('spOther').value;return t&&(!sel||t===sel)?t:null}
   }
   return null;
@@ -3069,10 +3112,18 @@ function specRows(){
   return data.filter(f=>(!sec||(hasSector(f)&&f.sector===sec))&&specReason(f,type)).sort(byName(famName));
 }
 function elderRows(){
-  const sec=$('spSector').value,out=[];
-  data.forEach(f=>{if(sec&&!(hasSector(f)&&f.sector===sec))return;elders(f).forEach(e=>out.push({e,f,id:f.id}))});
+  const sec=$('spSector').value,out=[],ns=$('spNeed')?$('spNeed').value:'';
+  const nOk=e=>{const l=(e.x&&e.x.nd)||[];return !ns||(ns==='__none'?!l.length:ns==='__any'?l.length>0:l.some(y=>normAr(y)===normAr(ns)))};
+  data.forEach(f=>{if(sec&&!(hasSector(f)&&f.sector===sec))return;elders(f).forEach(e=>{if(nOk(e))out.push({e,f,id:f.id})})});
   return out.sort(byName(x=>x.e.name));
 }
+function specNeedFill(){
+  const cur=$('spNeed').value,l=allNeeds();
+  $('spNeed').innerHTML='<option value="">كل كبار السن (بدون فلتر)</option><option value="__none">بدون احتياج مسجل</option><option value="__any">عندهم أي احتياج</option>'+l.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  $('spNeed').value=['','__none','__any',...l].includes(cur)?cur:'';
+  $('spNeedMg').innerHTML=l.map(n=>`<span class="pxChip">${esc(n)}<button type="button" title="حذف من القائمة" data-n="${esc(n)}" onclick="needsDel(this.dataset.n)">✕</button></span>`).join('');
+}
+function spNeedAdd(){const n=needsAdd($('spNeedNew').value);$('spNeedNew').value='';if(n){specNeedFill();$('spNeed').value=n;renderSpec()}}
 function specChange(){
   const type=$('spType').value;
   renderPick(specKey());
@@ -3080,6 +3131,8 @@ function specChange(){
   $('spDisBox').classList.toggle('hide',type!=='sick');
   $('spDsbBox').classList.toggle('hide',type!=='dis');
   $('spAgeBox').classList.toggle('hide',!PSPEC.includes(type));
+  $('spNeedBox').classList.toggle('hide',type!=='elder');
+  if(type==='elder')specNeedFill();
   if(type==='sick'){
     const cur=$('spDis').value,vals=allDis();
     $('spDis').innerHTML='<option value="">كل الأمراض</option>'+vals.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');
@@ -3097,8 +3150,9 @@ function renderSpec(){
   const type=$('spType').value;
   if(type==='elder'){
     const er=elderRows();
-    tTitle.specE='كشف كبار السن 60 فأكثر';
-    $('specTitle').textContent=SP_NAMES.elder+' — عدد الأشخاص: '+er.length+' (من '+new Set(er.map(x=>x.f.id)).size+' عائلة)';
+    const nsel=$('spNeed').value;
+    tTitle.specE='كشف كبار السن 60 فأكثر'+(nsel==='__none'?' (بدون احتياج مسجل)':nsel==='__any'?' (عندهم احتياج)':nsel?' — الاحتياج: '+nsel:'');
+    $('specTitle').textContent=SP_NAMES.elder+(nsel==='__none'?' (بدون احتياج)':nsel==='__any'?' (عندهم احتياج)':nsel?' — '+nsel:'')+' — عدد الأشخاص: '+er.length+' (من '+new Set(er.map(x=>x.f.id)).size+' عائلة)';
     hdrLine('pHeadSpec',tTitle.specE,er.length);
     $('specTable').innerHTML=tblHTML('specE',er);
     return;
@@ -3966,6 +4020,26 @@ function pxLists(){
 }
 function learnDis(d){d=String(d||'').trim().replace(/\s+/g,' ');if(d.length<2)return '';const ex=allDis().find(z=>normAr(z)===normAr(d));if(ex)return ex;customDis.push(d);lsSet('diseases_v1',customDis);pxLists();return d}
 function learnMaj(m,g){m=String(m||'').trim().replace(/\s+/g,' ');if(m.length<2)return m;const ex=allMaj(g).find(z=>normAr(z)===normAr(m));if(ex)return ex;if(g==='dip'){customMajD.push(m);lsSet('majors_dip_v1',customMajD)}else{customMaj.push(m);lsSet('majors_v1',customMaj)}pxLists();return m}
+const NEEDS_KEY='needs_v1';
+function needsStored(){try{const a=JSON.parse(localStorage.getItem(NEEDS_KEY)||'[]');return Array.isArray(a)?a:[]}catch(e){return []}}
+function allNeeds(){
+  const m=new Map();
+  needsStored().concat(data.flatMap(f=>pxPeople(f).flatMap(x=>x.nd||[]))).forEach(n=>{n=String(n||'').trim();if(n&&!m.has(normAr(n)))m.set(normAr(n),n)});
+  return [...m.values()].sort((a,b)=>a.localeCompare(b,'ar'));
+}
+function needsAdd(n){
+  n=String(n||'').trim().replace(/\s+/g,' ');if(!n)return null;
+  const ex=allNeeds().find(x=>normAr(x)===normAr(n));if(ex)return ex;
+  try{localStorage.setItem(NEEDS_KEY,JSON.stringify(needsStored().concat([n])))}catch(e){}
+  return n;
+}
+function needsDel(n){
+  if(!confirm('حذف الاحتياج "'+n+'" من القائمة ومن كل الأشخاص اللي مسجل عندهم؟'))return;
+  try{localStorage.setItem(NEEDS_KEY,JSON.stringify(needsStored().filter(x=>normAr(x)!==normAr(n))))}catch(e){}
+  let c=0;data.forEach(f=>pxPeople(f).forEach(x=>{if(x.nd&&x.nd.some(y=>normAr(y)===normAr(n))){x.nd=x.nd.filter(y=>normAr(y)!==normAr(n));c++}}));
+  if(c)save();
+  specNeedFill();renderSpec();
+}
 const DSB_TYPES=['حركي','سمعي','بصري','ذهني','نطق وكلام','نفسي','متعدد'];
 const dsbTxt=x=>{const t=(x.dsbT||[]).join('، '),n=x.dsbNote||'';return 'إعاقة'+((t||n)?': '+[t,n].filter(Boolean).join(' — '):'')};
 const PX={};
@@ -3973,7 +4047,7 @@ function pxNorm(o){
   if(!o.eu||typeof o.eu!=='object')o.eu={st:'',stage:'',deg:'',maj:''};
   ['st','stage','deg','maj'].forEach(k=>{if(o.eu[k]==null)o.eu[k]=''});
   if(!Array.isArray(o.dis))o.dis=[];
-  o.preg=!!o.preg;o.nurs=!!o.nurs;o.dsb=!!o.dsb;if(o.dsbNote==null)o.dsbNote='';if(!Array.isArray(o.dsbT))o.dsbT=[];if(o.oth==null)o.oth='';
+  o.preg=!!o.preg;o.nurs=!!o.nurs;o.dsb=!!o.dsb;if(o.dsbNote==null)o.dsbNote='';if(!Array.isArray(o.dsbT))o.dsbT=[];if(!Array.isArray(o.nd))o.nd=[];if(o.oth==null)o.oth='';
   o.sick=!!o.sick;o.inj=!!o.inj;if(o.injNote==null)o.injNote='';if(o.job==null)o.job='';if(o.note==null)o.note='';
   return o;
 }
@@ -4003,6 +4077,13 @@ function pxInner(p){
      <label style="padding:6px 12px"><input type="checkbox" ${o.dsb?'checked':''} onchange="pxSet('${p}','dsb',this.checked)">♿ إعاقة</label></div>
      ${o.dsb?`<label style="margin-top:6px">نوع الإعاقة (فيك تختار أكثر من نوع)</label><div class="radios">${DSB_TYPES.map(t=>`<label style="padding:6px 12px"><input type="checkbox" ${o.dsbT.includes(t)?'checked':''} onchange="pxSet('${p}','dsbT','${t}')">${t}</label>`).join('')}</div><input type="text" maxlength="100" placeholder="تفاصيل أو نوع ثاني (اختياري)" value="${esc(o.dsbNote)}" oninput="PX['${p}'].o.dsbNote=this.value" style="margin-top:6px">`:''}
      <input type="text" maxlength="80" placeholder="حالة ثانوية أخرى (اكتب اللي تريده)" value="${esc(o.oth)}" oninput="PX['${p}'].o.oth=this.value" style="margin-top:6px"></div>`}
+  if(age!=null&&age>=60){
+    const nl=allNeeds();
+    h+=`<div style="grid-column:1/-1"><label>🧓 الاحتياجات (لكبار السن — اختياري، وفيك تضيف أي احتياج جديد)</label>
+      <div class="radios">${nl.map(n=>`<label style="padding:6px 12px"><input type="checkbox" ${o.nd.some(y=>normAr(y)===normAr(n))?'checked':''} onchange="pxNeedTog('${p}',this.dataset.n)" data-n="${esc(n)}">${esc(n)}</label>`).join('')||'<span class="sub">ما في احتياجات مضافة لسا — أضف أول احتياج من تحت.</span>'}</div>
+      <div style="display:flex;gap:6px;margin-top:6px"><input type="text" id="pxn_${p}" maxlength="60" placeholder="احتياج جديد: مثال ووكر، كرسي متحرك، حفاضات" onkeydown="if(event.key==='Enter'){event.preventDefault();pxNeedAdd('${p}')}">
+      <button type="button" class="btn gray small" onclick="pxNeedAdd('${p}')">➕ إضافة احتياج</button></div></div>`;
+  }
   if(age==null)h+=`<div style="grid-column:1/-1"><p class="sub">أدخل تاريخ الميلاد لتظهر خيارات المؤهل العلمي.</p></div>`;
   else if(age>=6){
     h+=`<div><label>${age>=18?'المؤهل العلمي':'الوضع التعليمي'}</label>${pxSel(p,'est',opts,e.st,'اختر...')}</div>`;
@@ -4040,6 +4121,12 @@ function pxAddMaj(p){
   const had=allMaj(g).some(z=>normAr(z)===normAr(raw));
   e.maj=learnMaj(raw,g);pxRefresh(p);
   notify(had?'التخصص موجود أصلاً بالقائمة وتم اختياره':'تمت إضافة التخصص "'+e.maj+'" للقائمة',true);
+}
+function pxNeedTog(p,n){const o=PX[p].o,i=o.nd.findIndex(y=>normAr(y)===normAr(n));if(i>=0)o.nd.splice(i,1);else o.nd.push(n)}
+function pxNeedAdd(p){
+  const e=$('pxn_'+p),n=needsAdd(e.value);if(!n)return;
+  const o=PX[p].o;if(!o.nd.some(y=>normAr(y)===normAr(n)))o.nd.push(n);
+  pxRefresh(p);
 }
 function pxAddDis(p){
   const el=$('pxd_'+p),o=PX[p].o;if(!el)return;
