@@ -14,7 +14,7 @@
 <title>برنامج تسجيل العائلات - مخيم فلسطين تل الهوا</title>
 <script>
 /* ===== رقم الإصدار + تحديث تلقائي (للجوال) ===== */
-var APP_VER='2-12b';
+var APP_VER='6-12b';
 async function appUpdate(){
   try{
     if(navigator.serviceWorker){const rs=await navigator.serviceWorker.getRegistrations();for(const r of rs)await r.unregister()}
@@ -163,10 +163,10 @@ async function appUpdate(){
   table.dt tbody tr:nth-child(odd) td{background:#ffffff}
   table.dt tbody tr:nth-child(even) td{background:#e8f1f8}
   table.dt tbody tr:hover td{background:#fff3bf}
-  table.dt td.nm{min-width:210px;font-weight:bold;text-align:right}
+  table.dt td.nm{min-width:210px;font-weight:bold;text-align:center}
   table.dt td.nw{white-space:nowrap}
-  table.dt td.num{font-weight:bold;color:#1f5f8b;min-width:50px}
-  table.dt td.wide{min-width:260px;text-align:right}
+  table.dt td.num{font-weight:bold;color:#1f5f8b;min-width:90px}
+  table.dt td.wide{min-width:260px;text-align:center}
   .kline{white-space:nowrap;text-align:right;padding:2px 0}
   .tag.t5{background:#fff3bf;color:#7a5b00}
   .empty{padding:20px;text-align:center;color:#6c7a89}
@@ -334,7 +334,8 @@ async function appUpdate(){
       <h3 id="kidsTitleAdd">👶 إضافة الأبناء</h3>
       <div class="countBadge">عدد أفراد الأسرة (تلقائي): <b id="countShow">0</b></div>
       <label style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" id="cntMan" onchange="cntManToggle()"> ✈️ بعض أفراد الأسرة غير موجودين (مسافرين) — أحدد العدد الفعلي بنفسي</label>
-      <div id="cntManBox" class="hide"><label>عدد الأفراد الموجودين فعلياً</label><input type="number" id="cntManV" min="1" max="40" style="max-width:120px"></div>
+      <div id="cntManBox" class="hide"><label>عدد الأفراد الموجودين فعلياً</label><input type="number" id="cntManV" min="1" max="40" style="max-width:120px">
+        <button type="button" class="btn gray small" style="margin-top:6px" onclick="$('cntManV').value=1">👨 فرد واحد فقط موجود (مثلاً الزوج، والزوجة والأولاد مسافرون)</button></div>
       <input type="hidden" id="count">
       <p class="sub" id="kidsHint"></p>
       <button class="btn gray" id="kidOpenBtn" style="margin-top:4px" onclick="openKidForm()">➕ إضافة ابن</button>
@@ -883,9 +884,10 @@ async function appUpdate(){
         <label>المؤسسة الممولة</label>
         <select id="rOrg" onchange="renderRep()"><option value="">كل المؤسسات</option></select>
       </div>
-      <div>
-        <label>القاطع</label>
-        <select id="rSector" onchange="renderRep()"></select>
+      <div style="grid-column:1/-1">
+        <label>القواطع (اختر واحد أو أكثر — وإذا ما اخترت شي بيطلع الكل)</label>
+        <select id="rSector" class="hide"></select>
+        <div class="radios" id="rSecBox"></div>
       </div>
       <div id="rQBox">
         <label>بحث باسم رب الأسرة أو رقم الهوية</label>
@@ -1734,6 +1736,32 @@ function clearKid(p){
   $(p+'_status').value=orphOnlyNow(p)?'يتيم':'طبيعي';kidAtt[p]=[];kidStatusChange(p);pxReset(p);
 }
 function kidBadge(k){return k.status==='يتيم'?'<span class="orph">يتيم</span>':'<span class="normal">طبيعي</span>'}
+function kidEditBox(k,o){
+  return `<div style="flex-basis:100%"><details><summary style="cursor:pointer;color:#1c7ed6;font-weight:bold">✏️ تعديل بيانات الابن (الاسم / الهوية / الميلاد / الجنس)</summary>
+  <div class="row3" style="margin-top:6px">
+    <div><label>اسم الابن</label><input type="text" maxlength="80" value="${esc(k.name)}" oninput="${o}.name=this.value"></div>
+    <div><label>رقم هوية الابن</label><input type="text" inputmode="numeric" maxlength="9" value="${esc(k.nid)}" oninput="${o}.nid=this.value"></div>
+    <div><label>تاريخ الميلاد</label><input type="date" lang="en-GB" value="${esc(k.dob)}" oninput="${o}.dob=this.value" onchange="${o}.dob=this.value"></div>
+    <div><label>الجنس</label><select onchange="${o}.gender=this.value"><option value="ذكر" ${k.gender==='ذكر'?'selected':''}>ذكر</option><option value="أنثى" ${k.gender==='أنثى'?'selected':''}>أنثى</option></select></div>
+  </div><p class="sub" style="margin:4px 0 0">التعديل بيتحفظ لما تضغط حفظ الأسرة / حفظ التعديلات.</p></details></div>`;
+}
+function kidsValid(list,hId,wId,exceptFam,oldList){
+  const oldM=new Map((oldList||[]).map(k=>[k.id,k])),chg=[];
+  for(let i=0;i<list.length;i++){
+    const k=list[i];k.name=String(k.name||'').trim().replace(/\s+/g,' ');k.nid=String(k.nid||'').trim();
+    const o=oldM.get(k.id);
+    if(o&&o.name===k.name&&o.nid===k.nid&&o.dob===k.dob&&o.gender===k.gender)continue;
+    chg.push(k.nid);
+    const L='الابن رقم '+(i+1)+' ('+(k.name||'-')+'): ';
+    const ne=nameErr(k.name,'اسم الابن');if(ne){notify(L+ne,false);return false}
+    if(!validId(k.nid)){notify(L+'رقم الهوية لازم يكون 9 أرقام فقط',false);return false}
+    const de=dobErr(k.dob,'تاريخ ميلاد الابن',0,100);if(de){notify(L+de,false);return false}
+    if(!k.gender){notify(L+'اختر الجنس',false);return false}
+  }
+  const d=dupInside([hId,wId,...list.map(k=>k.nid)].filter(Boolean))||dupInData(chg.filter(Boolean),exceptFam);
+  if(d){notify(d,false);return false}
+  return true;
+}
 function kidsListHTML(list,removeFn,toggleFn,edit){
   if(!list.length)return '<p class="sub">لا يوجد أبناء مضافين.</p>';
   return list.map((k,i)=>`<div class="kid">
@@ -1748,6 +1776,7 @@ function kidsListHTML(list,removeFn,toggleFn,edit){
       ${k.status==='يتيم'?(toggleFn==='toggleNewKid'?`<div style="flex-basis:100%">${orphHTML('',k.orph,'newKids['+i+']')}</div>`:orphSum(k)):''}
       ${pxSumHTML(k.x,k.dob,true,k.gender)}
       ${(k.att&&k.att.length)?`<div style="flex-basis:100%" class="attList">${attItemsHTML(k.att,'v',true)}</div>`:''}`}
+    ${(edit||toggleFn==='toggleNewKid')?kidEditBox(k,edit?'ui.draft.children['+i+']':'newKids['+i+']'):''}
   </div>`).join('');
 }
 function dupInData(ids,exceptFam,hid){
@@ -1958,6 +1987,7 @@ function cntFinal(){
 }
 function cntManToggle(){$('cntManBox').classList.toggle('hide',!$('cntMan').checked);if($('cntMan').checked&&!$('cntManV').value)$('cntManV').value=$('count').value}
 async function addFamily(){
+  if(newKids.length&&!kidsValid(newKids,$('hId').value.trim(),$('wId').value.trim(),null,null))return;
   if($('cntMan')&&$('cntMan').checked){const v=parseInt($('cntManV').value),auto=parseInt($('count').value);if(!(v>=1&&v<=auto))return notify('العدد الفعلي لازم يكون بين 1 و '+auto,false)}
   const st=addStatus(),hH=hasHusband(st),hW=hasWife(st);
   const cm=readCommon('');
@@ -2223,6 +2253,7 @@ function toggleEditKid(i){
 async function saveEdit(){
   syncDraft();
   const d=ui.draft,old=data.find(x=>x.id===d.id);
+  if(!kidsValid(d.children,d.hId,d.wId,d.id,old.children))return;
   if(!hasHusband(d.status)){d.hName='';d.hId='';d.hDob='';d.hx={}}
   if(!hasWife(d.status)){d.wName='';d.wId='';d.wDob='';d.wx={}}
   if(validateFamily(d,d.id,'e_'))return;
@@ -2356,7 +2387,11 @@ function kAgeTxt(dob){
 }
 const KIDCOLS=[
  {k:'n',l:'#',v:(r,i)=>i+1,c:'num'},
- {k:'name',l:'الاسم',v:r=>r.k.name,c:'nm'},
+ {k:'fn',l:'اسم الأب',v:r=>r.f.hName||'-',c:'nm'},
+ {k:'fid',l:'رقم هوية الأب',v:r=>r.f.hId||'-',c:'nw'},
+ {k:'mn',l:'اسم الأم',v:r=>r.f.wName||'-',c:'nm'},
+ {k:'mid',l:'رقم هوية الأم',v:r=>r.f.wId||'-',c:'nw'},
+ {k:'name',l:'اسم الابن / الشخص',v:r=>r.k.name,c:'nm'},
  {k:'role',l:'الصفة',v:r=>r.role,c:'nw'},
  {k:'nid',l:'رقم الهوية',v:r=>r.k.nid,c:'nw'},
  {k:'dob',l:'تاريخ الميلاد',v:r=>r.k.dob,c:'nw'},
@@ -2377,8 +2412,6 @@ const KIDCOLS=[
  {k:'job',l:'الوضع الوظيفي',v:r=>(r.k.x&&r.k.x.job&&ageOf(r.k.dob)>=18)?jobLabel(r.k.x.job,r.k.gender):'-',c:'nw'},
  {k:'spc',l:'حالات خاصة',v:r=>spcText(r.k.x)||'-',c:'wide'},
  {k:'katt',l:'المرفقات',v:r=>(r.k.att&&r.k.att.length)?r.k.att.length+' مرفق':'-'},
- {k:'head',l:'رب الأسرة',v:r=>famName(r.f),c:'nm'},
- {k:'headId',l:'هوية رب الأسرة',v:r=>headId(r.f),c:'nw'},
  {k:'m1',l:'الجوال',v:r=>r.f.mob1,c:'nw'},
  {k:'pt',l:'نوع الحساب',v:r=>payT(r.f),h:r=>payH(r.f),x:r=>payX(r.f),c:'nw'},
  {k:'m2',l:'رقم الحساب',v:r=>payN(r.f),c:'nw'},
@@ -2920,7 +2953,7 @@ function exportXlsx(t){
   const widths=cols.map(c=>{
     let m=c.l.length*1.15;
     rows.forEach((r,i)=>{String(c.v(r,i)??'').split('\n').forEach(s=>{if(s.length>m)m=s.length})});
-    const fx={n:3.5,cnt:6,house:8,m1:14,m2:22,pt:14};
+    const fx={n:3.5,cnt:13,house:8,m1:14,m2:22,pt:14};
     if(fx[c.k])return {wch:fx[c.k]};
     return {wch:Math.max(7,Math.min(34,Math.round(m+2)))};
   });
@@ -3604,7 +3637,7 @@ function repChange(){
   $('rCatBox').classList.toggle('hide',k!=='inkind');
   if(k==='inkind')repFillCats($('rCat').value==='__add'?'':$('rCat').value);
   $('rNewBox').classList.add('hide');
-  fillSectorsKeep('rSector','كل القواطع');repFillOrgs();
+  fillSectorsKeep('rSector','كل القواطع');rSecRender();repFillOrgs();
   renderPick(repKey());
   renderRep();
 }
@@ -3638,9 +3671,16 @@ function aidMatches(a){
   if(k==='inkind'&&c&&c!=='__add'&&!(a.cats||[]).includes(c))return false;
   return true;
 }
+const rSecSel=()=>[...document.querySelectorAll('.rSecChk:checked')].map(e=>e.value);
+function rSecRender(){
+  const box=$('rSecBox');if(!box)return;
+  const sig=SECTORS.join('|');if(box.dataset.sig===sig)return;
+  const cur=rSecSel();box.dataset.sig=sig;
+  box.innerHTML=SECTORS.map(x=>`<label><input type="checkbox" class="rSecChk" value="${esc(x)}" ${cur.includes(x)?'checked':''} onchange="renderRep()">${esc(x)}</label>`).join('')+`<label><input type="checkbox" class="rSecChk" value="__ext" ${cur.includes('__ext')?'checked':''} onchange="renderRep()">خارجي (بدون قاطع)</label><button type="button" class="btn gray small" onclick="document.querySelectorAll('.rSecChk').forEach(c=>c.checked=false);renderRep()">✖ الكل</button>`;
+}
 function repFilterFam(f){
-  const sec=$('rSector').value,q=$('rQ').value.trim();
-  if(sec&&!(hasSector(f)&&f.sector===sec))return false;
+  const secs=rSecSel(),q=$('rQ').value.trim();
+  if(secs.length&&!((hasSector(f)&&secs.includes(f.sector))||(f.house==='خارجي'&&secs.includes('__ext'))))return false;
   if(q&&!famMatchQ(f,q))return false;
   return true;
 }
