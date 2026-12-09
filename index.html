@@ -14,7 +14,7 @@
 <title>برنامج تسجيل العائلات - مخيم فلسطين تل الهوا</title>
 <script>
 /* ===== رقم الإصدار + تحديث تلقائي (للجوال) ===== */
-var APP_VER='6-12b';
+var APP_VER='9-12b';
 async function appUpdate(){
   try{
     if(navigator.serviceWorker){const rs=await navigator.serviceWorker.getRegistrations();for(const r of rs)await r.unregister()}
@@ -491,6 +491,11 @@ async function appUpdate(){
       <div id="kA2box" class="hide">
         <label>إلى</label>
         <input type="number" id="kA2" min="0" oninput="renderKids()">
+      </div>
+      <div id="kBndBox" class="hide" style="grid-column:1/-1;background:#f1f6fb;border:1px solid #c5d8ea;border-radius:10px;padding:8px 12px">
+        <label style="display:flex;gap:8px;align-items:center;margin:2px 0"><input type="checkbox" id="kIncLo" checked onchange="renderKids()"> يدخل اللي عمره بالضبط الرقم الأول (من)</label>
+        <label style="display:flex;gap:8px;align-items:center;margin:2px 0"><input type="checkbox" id="kIncHi" onchange="renderKids()"> يدخل اللي عمره بالضبط الرقم الثاني (إلى)</label>
+        <p class="sub" style="margin:6px 0 0;line-height:1.8">مثال: "من 1 إلى 2 سنة"<br>• بدون تعليم الخانة الثانية: بيطلع اللي عمره سنة وأكثر، ولحد ما يصير عمره سنتين. اللي عمره سنتين ما بيطلع.<br>• مع تعليم الخانة الثانية: بيطلع معهم اللي عمره سنتين بالضبط.<br>عشان ما يتكرر ولد بين كشفين (من 1 إلى 2، وبعده من 2 إلى 4) خلّي الخانة الثانية بدون تعليم.</p>
       </div>
       <div id="kUbox" class="hide">
         <label>الوحدة</label>
@@ -3036,6 +3041,7 @@ function kOpChange(){
   const op=$('kOp').value;
   $('kA1box').classList.toggle('hide',!op);
   $('kA2box').classList.toggle('hide',op!=='bt');
+  $('kBndBox').classList.toggle('hide',op!=='bt');
   $('kUbox').classList.toggle('hide',!op);
   $('kA1L').textContent=op==='bt'?'من عمر':'العمر';
 }
@@ -3045,7 +3051,13 @@ function kidMatches(k){
   if(s&&k.status!==s)return false;
   if(!xMatches(k))return false;
   const u=$('kU').value;
-  return cmp($('kOp').value,u==='y'?ageOf(k.dob):ageIn(k.dob,u),parseInt($('kA1').value),parseInt($('kA2').value));
+  const op=$('kOp').value,a=u==='y'?ageOf(k.dob):ageIn(k.dob,u),v1=parseInt($('kA1').value),v2=parseInt($('kA2').value);
+  if(op==='bt'&&!isNaN(v1)&&!isNaN(v2)){
+    if(a==null)return false;
+    const lo=Math.min(v1,v2),hi=Math.max(v1,v2);
+    return (a>lo||(a===lo&&$('kIncLo').checked))&&(a<hi||(a===hi&&$('kIncHi').checked));
+  }
+  return cmp(op,a,v1,v2);
 }
 function xMatches(k){
   return xMatchWith(k,{sk:$('kSick').value,ds:$('kDis').value,ed:$('kEdu').value,lv:$('kLvl').value,mj:$('kMaj').value,jb:$('kJob').value});
@@ -3086,7 +3098,7 @@ function kSecRender(){
 function kAgeDesc(){
   const op=$('kOp').value,a=$('kA1').value,b=$('kA2').value;if(!op||a==='')return '';
   const U={y:'سنة',m:'شهر',d:'يوم'}[$('kU').value],T={lt:'أقل من',lte:'أقل من أو يساوي',gt:'أكثر من',gte:'أكثر من أو يساوي',eq:'يساوي'};
-  return ' — العمر: '+(op==='bt'?'من '+a+(b!==''?' إلى '+b:'')+' '+U:T[op]+' '+a+' '+U);
+  return ' — العمر: '+(op==='bt'?'من '+a+(b!==''?' إلى '+b:'')+' '+U+(b!==''?(' ('+($('kIncLo').checked?'يشمل':'بدون')+' الأدنى، '+($('kIncHi').checked?'يشمل':'بدون')+' الأعلى)'):''):T[op]+' '+a+' '+U);
 }
 const kWsSel=()=>[...document.querySelectorAll('.kWs:checked')].map(e=>e.value);
 const KWS_N={m:'متزوجة',w:'أرملة',d:'مطلقة',a:'مهجورة',s:'عزباء'};
